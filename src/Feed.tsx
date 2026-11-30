@@ -3,6 +3,8 @@ import { isOpen } from './lib/api';
 import type { Alert } from './lib/api';
 import { distanceKm, formatDistance, getFix, mapUrl, timeAgo } from './lib/geo';
 import type { Fix } from './lib/geo';
+import { Icon } from './icons';
+import { Avatar } from './Layout';
 
 type Props = {
   alerts: Alert[];
@@ -28,13 +30,15 @@ export default function Feed(props: Props) {
 
   if (!canWatch) {
     return (
-      <section className="stack center-text">
+      <section className="empty">
+        <span className="status-orb quiet">
+          <Icon name="eye" size={36} />
+        </span>
         <h1>Look out for each other</h1>
         <p className="muted">
-          Watchers see alerts from students nearby and can go to help or call security. Turn it on in your
-          profile.
+          Watchers see alerts from students nearby and can go to help or call security.
         </p>
-        <button className="btn primary" onClick={onBecomeWatcher}>
+        <button className="btn primary block" onClick={onBecomeWatcher}>
           Become a watcher
         </button>
       </section>
@@ -46,8 +50,23 @@ export default function Feed(props: Props) {
 
   return (
     <section className="stack">
-      <h1>Alerts</h1>
-      {open.length === 0 && <p className="muted">No active alerts. All quiet.</p>}
+      <div className="page-head">
+        <h1>Alerts</h1>
+        <span className={`chip ${open.length > 0 ? 'red' : ''}`}>
+          {open.length > 0 ? `${open.length} active` : 'All quiet'}
+        </span>
+      </div>
+
+      {open.length === 0 && (
+        <div className="empty inline">
+          <span className="status-orb quiet">
+            <Icon name="shield" size={32} />
+          </span>
+          <h3>No one needs help right now</h3>
+          <p className="muted small">An alert appears here the moment a student raises one.</p>
+        </div>
+      )}
+
       {open.map((a) => (
         <AlertCard
           key={a.id}
@@ -61,14 +80,16 @@ export default function Feed(props: Props) {
           onResolve={onResolve}
         />
       ))}
+
       {closed.length > 0 && <h3 className="section-title">Recently closed</h3>}
       {closed.map((a) => (
-        <div className="card closed" key={a.id}>
-          <div className="card-head">
+        <div className="card closed person" key={a.id}>
+          <Avatar name={a.studentName} />
+          <div className="person-text">
             <strong>{a.studentName}</strong>
-            <span className="pill">{a.status === 'SAFE' ? 'Safe' : 'Resolved'}</span>
+            <small>Closed {timeAgo(a.closedAt, now)}</small>
           </div>
-          <p className="muted small">Closed {timeAgo(a.closedAt, now)}</p>
+          <span className="pill">{a.status === 'SAFE' ? 'Safe' : 'Resolved'}</span>
         </div>
       ))}
     </section>
@@ -102,43 +123,70 @@ function AlertCard({ alert, mine, iAmResponder, isSecurity, here, now, onRespond
     }
   };
 
+  const meta = [
+    timeAgo(alert.raisedAt, now),
+    hasLocation && here ? formatDistance(distanceKm(here, { lat: alert.lat!, lng: alert.lng! })) : null,
+  ].filter(Boolean);
+
   return (
-    <article className={`card ${responding ? 'responding' : 'active'}`}>
-      <div className="card-head">
-        <strong>
-          {alert.studentName}
-          {mine && ' (you)'}
-        </strong>
-        <span className={`pill ${responding ? 'green' : 'red'}`}>{responding ? 'Responding' : 'Needs help'}</span>
+    <article className={`card alert ${responding ? 'responding' : 'active'}`}>
+      <div className="person">
+        <Avatar name={alert.studentName} />
+        <div className="person-text">
+          <strong>
+            {alert.studentName}
+            {mine && ' (you)'}
+          </strong>
+          <small>{meta.join(' · ')}</small>
+        </div>
+        <span className={`pill ${responding ? 'green' : 'red'}`}>
+          <span className="dot" />
+          {responding ? 'Responding' : 'Needs help'}
+        </span>
       </div>
-      <p className="muted small">
-        {timeAgo(alert.raisedAt, now)}
-        {hasLocation && here && ` · ${formatDistance(distanceKm(here, { lat: alert.lat!, lng: alert.lng! }))}`}
-        {hasLocation && alert.accuracy != null && ` · accurate to ${Math.round(alert.accuracy)} m`}
-      </p>
+
       {responding && (
-        <p className="small">{iAmResponder ? 'You are responding.' : `${alert.responderName ?? 'Someone'} is responding.`}</p>
+        <p className="line">
+          <Icon name="check" size={16} />
+          {iAmResponder ? 'You are responding.' : `${alert.responderName ?? 'Someone'} is responding.`}
+        </p>
       )}
-      {!hasLocation && <p className="note">No location shared. Call to find them.</p>}
-      <div className="row">
+      {hasLocation ? (
+        alert.accuracy != null && (
+          <p className="line muted">
+            <Icon name="pin" size={16} />
+            Location accurate to about {Math.round(alert.accuracy)} m
+          </p>
+        )
+      ) : (
+        <p className="line warn">
+          <Icon name="alert" size={16} />
+          No location shared. Call to find them.
+        </p>
+      )}
+
+      <div className="actions">
         {hasLocation && (
           <a className="btn ghost" href={mapUrl(alert.lat!, alert.lng!)} target="_blank" rel="noreferrer">
-            Open map
+            <Icon name="pin" />
+            Map
           </a>
         )}
         {canCall && (
           <a className="btn green" href={`tel:${alert.studentPhone}`}>
+            <Icon name="phone" />
             Call
           </a>
         )}
         {!mine && !responding && (
-          <button className="btn primary" disabled={busy} onClick={() => run(onRespond)}>
-            I'm responding
+          <button className="btn primary grow" disabled={busy} onClick={() => run(onRespond)}>
+            {busy ? 'Sending…' : "I'm responding"}
           </button>
         )}
         {isSecurity && (
           <button className="btn ghost" disabled={busy} onClick={() => run(onResolve)}>
-            Mark resolved
+            <Icon name="check" />
+            Resolve
           </button>
         )}
       </div>

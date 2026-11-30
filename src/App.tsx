@@ -7,21 +7,10 @@ import { getFix } from './lib/geo';
 import Home from './Home';
 import Feed from './Feed';
 import Me, { ProfileForm } from './Me';
+import { Layout, Logo } from './Layout';
+import type { Tab } from './Layout';
 
 const theme = { name: 'vigil', overrides: [defaultDarkModeOverride] };
-
-export function Logo() {
-  return (
-    <span className="logo">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeOpacity=".3" strokeWidth="1.5" />
-        <circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" strokeOpacity=".6" strokeWidth="1.5" />
-        <circle cx="16" cy="16" r="4.5" fill="var(--red)" />
-      </svg>
-      vigil
-    </span>
-  );
-}
 
 function AuthHeader() {
   return (
@@ -66,8 +55,6 @@ function useOnline() {
   }, []);
   return online;
 }
-
-type Tab = 'home' | 'alerts' | 'me';
 
 function Shell({ userId, email, signOut }: { userId: string; email: string; signOut: () => void }) {
   const online = useOnline();
@@ -213,72 +200,64 @@ function Shell({ userId, email, signOut }: { userId: string; email: string; sign
 
   if (profile === null) {
     return (
-      <main className="screen">
+      <div className="app">
         <header className="top">
           <Logo />
         </header>
-        <h1>Set up your profile</h1>
-        <p className="muted">Responders see your name. Your number is only shown to someone coming to help.</p>
-        <ProfileForm profile={null} email={email} onSaved={saveProfile} />
-      </main>
+        <main className="screen stack">
+          <div>
+            <p className="eyebrow">Step 1 of 1</p>
+            <h1>Set up your profile</h1>
+          </div>
+          <p className="muted">
+            Responders see your name. Your number is only shown to someone coming to help.
+          </p>
+          <div className="card">
+            <ProfileForm profile={null} email={email} onSaved={saveProfile} />
+          </div>
+        </main>
+      </div>
     );
   }
 
   return (
-    <div className="app">
-      <header className="top">
-        <Logo />
-        {!online && <span className="pill amber">No data</span>}
-      </header>
-
-      <main className="screen">
-        {tab === 'home' && (
-          <Home
-            contacts={contacts}
-            myAlert={myAlert}
-            queued={queued}
-            sending={sending}
-            online={online}
-            onRaise={raise}
-            onSafe={() => (myAlert ? closeAlert(myAlert, 'SAFE') : undefined)}
-            onCancelQueued={cancelQueued}
-          />
-        )}
-        {tab === 'alerts' && (
-          <Feed
-            alerts={alerts}
-            userId={userId}
-            canWatch={canWatch}
-            isSecurity={isSecurity}
-            onRespond={respond}
-            onResolve={(a) => closeAlert(a, 'RESOLVED')}
-            onBecomeWatcher={() => setTab('me')}
-          />
-        )}
-        {tab === 'me' && (
-          <Me
-            profile={profile}
-            email={email}
-            contacts={contacts}
-            isSecurity={isSecurity}
-            onSaved={saveProfile}
-            signOut={signOut}
-          />
-        )}
-      </main>
-
-      <nav className="tabs" aria-label="Main">
-        <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')}>
-          SOS
-        </button>
-        <button className={tab === 'alerts' ? 'on' : ''} onClick={() => setTab('alerts')}>
-          Alerts
-          {canWatch && openForOthers > 0 && <span className="badge">{openForOthers}</span>}
-        </button>
-        <button className={tab === 'me' ? 'on' : ''} onClick={() => setTab('me')}>
-          Me
-        </button>
-      </nav>
-    </div>
+    <Layout online={online} tab={tab} onTab={setTab} badge={canWatch ? openForOthers : 0}>
+      {tab === 'home' && (
+        <Home
+          firstName={profile.name.split(' ')[0]}
+          isWatcher={Boolean(profile.isWatcher)}
+          contacts={contacts}
+          myAlert={myAlert}
+          queued={queued}
+          sending={sending}
+          online={online}
+          onRaise={raise}
+          onSafe={() => (myAlert ? closeAlert(myAlert, 'SAFE') : undefined)}
+          onCancelQueued={cancelQueued}
+          onAddContacts={() => setTab('me')}
+        />
+      )}
+      {tab === 'alerts' && (
+        <Feed
+          alerts={alerts}
+          userId={userId}
+          canWatch={canWatch}
+          isSecurity={isSecurity}
+          onRespond={respond}
+          onResolve={(a) => closeAlert(a, 'RESOLVED')}
+          onBecomeWatcher={() => setTab('me')}
+        />
+      )}
+      {tab === 'me' && (
+        <Me
+          profile={profile}
+          email={email}
+          contacts={contacts}
+          isSecurity={isSecurity}
+          onSaved={saveProfile}
+          signOut={signOut}
+        />
+      )}
+    </Layout>
   );
 }

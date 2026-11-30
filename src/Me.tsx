@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { client, subscribeEmail } from './lib/api';
 import type { Contact, Profile } from './lib/api';
+import { Icon } from './icons';
+import { Avatar } from './Layout';
 
 const MAX_CONTACTS = 3;
 
@@ -16,12 +18,12 @@ export function ProfileForm({ profile, email, onSaved }: FormProps) {
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [isWatcher, setIsWatcher] = useState(profile?.isWatcher ?? true);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMessage('');
+    setMessage(null);
     try {
       const fields = { name: name.trim(), phone: phone.trim() || null, isWatcher };
       const { data, errors } = profile
@@ -30,9 +32,9 @@ export function ProfileForm({ profile, email, onSaved }: FormProps) {
       if (!data || errors?.length) throw new Error(errors?.[0]?.message ?? 'Could not save');
       if (isWatcher && !profile?.isWatcher && email) subscribeEmail(email, 'WATCHER');
       onSaved(data);
-      setMessage('Saved.');
+      setMessage({ ok: true, text: 'Saved.' });
     } catch {
-      setMessage('Could not save. Check your connection and try again.');
+      setMessage({ ok: false, text: 'Could not save. Check your connection and try again.' });
     } finally {
       setBusy(false);
     }
@@ -55,17 +57,28 @@ export function ProfileForm({ profile, email, onSaved }: FormProps) {
           autoComplete="tel"
         />
       </label>
-      <label className="check">
-        <input type="checkbox" checked={isWatcher} onChange={(e) => setIsWatcher(e.target.checked)} />
+      <label className="switch-row">
         <span>
           <strong>Be a watcher</strong>
           <small>See alerts from students nearby and get them by email.</small>
         </span>
+        <input
+          className="switch"
+          type="checkbox"
+          role="switch"
+          checked={isWatcher}
+          onChange={(e) => setIsWatcher(e.target.checked)}
+        />
       </label>
-      <button className="btn primary" disabled={busy || !name.trim()}>
-        {busy ? 'Saving…' : profile ? 'Save' : 'Continue'}
+      <button className="btn primary block" disabled={busy || !name.trim()}>
+        {busy ? 'Saving…' : profile ? 'Save changes' : 'Continue'}
       </button>
-      {message && <p className="muted small">{message}</p>}
+      {message && (
+        <p className={`line ${message.ok ? 'ok' : 'warn'}`} role="status">
+          <Icon name={message.ok ? 'check' : 'alert'} size={16} />
+          {message.text}
+        </p>
+      )}
     </form>
   );
 }
@@ -80,44 +93,79 @@ type Props = {
 };
 
 export default function Me({ profile, email, contacts, isSecurity, onSaved, signOut }: Props) {
+  const [adding, setAdding] = useState(false);
+
   return (
     <section className="stack">
-      <h1>Me</h1>
-      <p className="muted small">
-        {email}
-        {isSecurity && ' · Security'}
-      </p>
-      <ProfileForm profile={profile} email={email} onSaved={onSaved} />
+      <div className="card person hero">
+        <Avatar name={profile.name} size="lg" />
+        <div className="person-text">
+          <strong>{profile.name}</strong>
+          <small>{email}</small>
+          <span className="tags">
+            {profile.isWatcher && <span className="pill green">Watcher</span>}
+            {isSecurity && <span className="pill">Security</span>}
+          </span>
+        </div>
+      </div>
 
-      <h2>Trusted contacts</h2>
+      <h2>Your details</h2>
+      <div className="card">
+        <ProfileForm profile={profile} email={email} onSaved={onSaved} />
+      </div>
+
+      <div className="page-head">
+        <h2>Trusted contacts</h2>
+        <span className="chip">
+          {contacts.length} of {MAX_CONTACTS}
+        </span>
+      </div>
       <p className="muted small">
-        Up to {MAX_CONTACTS} people who are told when you raise an alert. Anyone with an email gets a one-time
-        confirmation message from AWS and must accept it to receive alerts.
+        People who are told when you raise an alert. A contact with an email gets a one-time confirmation
+        message from AWS and must accept it to receive alerts.
       </p>
+
       {contacts.map((c) => (
-        <div className="card" key={c.id}>
-          <div className="card-head">
+        <div className="card person" key={c.id}>
+          <Avatar name={c.name} />
+          <div className="person-text">
             <strong>{c.name}</strong>
-            <button className="btn link" onClick={() => client.models.TrustedContact.delete({ id: c.id })}>
-              Remove
-            </button>
+            <small>{[c.phone, c.email].filter(Boolean).join(' · ')}</small>
           </div>
-          <p className="muted small">{[c.phone, c.email].filter(Boolean).join(' · ')}</p>
+          <button
+            className="icon-btn"
+            aria-label={`Remove ${c.name}`}
+            onClick={() => client.models.TrustedContact.delete({ id: c.id })}
+          >
+            <Icon name="x" size={18} />
+          </button>
         </div>
       ))}
-      {contacts.length < MAX_CONTACTS && <ContactForm />}
 
-      <button className="btn ghost" onClick={signOut}>
+      {contacts.length < MAX_CONTACTS &&
+        (adding ? (
+          <ContactForm onDone={() => setAdding(false)} />
+        ) : (
+          <button className="btn ghost block" onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            Add a contact
+          </button>
+        ))}
+
+      <p className="tip">
+        <Icon name="shield" size={18} />
+        <span>Open your browser menu and choose "Add to home screen" so Vigil is one tap away.</span>
+      </p>
+
+      <button className="btn link" onClick={signOut}>
+        <Icon name="logout" size={18} />
         Sign out
       </button>
-      <p className="muted small center-text">
-        Tip: open your browser menu and choose "Add to home screen" so Vigil is one tap away.
-      </p>
     </section>
   );
 }
 
-function ContactForm() {
+function ContactForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -136,9 +184,7 @@ function ContactForm() {
       });
       if (errors?.length) throw new Error(errors[0].message);
       if (email.trim()) subscribeEmail(email.trim(), 'CONTACT');
-      setName('');
-      setPhone('');
-      setEmail('');
+      onDone();
     } catch {
       setError('Could not add. Check your connection and try again.');
     } finally {
@@ -150,20 +196,30 @@ function ContactForm() {
     <form className="stack card" onSubmit={submit}>
       <label>
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
+        <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
       </label>
       <label>
         Phone number
         <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" />
       </label>
       <label>
-        Email
+        Email (optional)
         <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" />
       </label>
-      <button className="btn ghost" disabled={busy || !name.trim() || (!phone.trim() && !email.trim())}>
-        {busy ? 'Adding…' : 'Add contact'}
-      </button>
-      {error && <p className="note">{error}</p>}
+      <div className="actions">
+        <button type="button" className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
+        <button className="btn primary grow" disabled={busy || !name.trim() || (!phone.trim() && !email.trim())}>
+          {busy ? 'Adding…' : 'Add contact'}
+        </button>
+      </div>
+      {error && (
+        <p className="line warn">
+          <Icon name="alert" size={16} />
+          {error}
+        </p>
+      )}
     </form>
   );
 }
