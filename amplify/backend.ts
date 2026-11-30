@@ -16,10 +16,15 @@ const backend = defineBackend({
 });
 
 const alertTable = backend.data.resources.tables['Alert'];
+// The Alert table lives in its own nested stack. The stream wiring below goes there too.
 const dataStack = Stack.of(alertTable);
 
 // The email topic. Watchers and trusted contacts subscribe to it; the notifier publishes to it.
-const alertTopic = new Topic(dataStack, 'VigilAlertTopic', { displayName: 'Vigil' });
+// It must live in its own stack: the functions need the topic, and the Alert table's stack
+// needs the notifier function, so putting the topic beside the table creates a dependency loop.
+const alertTopic = new Topic(backend.createStack('notifications'), 'VigilAlertTopic', {
+  displayName: 'Vigil',
+});
 
 const notifier = backend.alertNotifier.resources.lambda;
 const subscriber = backend.subscribeEmail.resources.lambda;
