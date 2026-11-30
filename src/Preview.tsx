@@ -88,6 +88,7 @@ export default function Preview({ view }: { view: string }) {
       onSafe={noop}
       onCancelQueued={noop}
       onAddContacts={noop}
+      startCountdown={view === 'countdown'}
     />
   );
 

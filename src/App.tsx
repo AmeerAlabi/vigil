@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Authenticator, ThemeProvider, defaultDarkModeOverride } from '@aws-amplify/ui-react';
 import { fetchAuthSession } from 'aws-amplify/auth';
 import { cache, client, isOpen, sendAlert } from './lib/api';
@@ -188,6 +188,13 @@ function Shell({ userId, email, signOut }: { userId: string; email: string; sign
   );
   const openForOthers = alerts.filter((a) => isOpen(a) && a.studentId !== userId).length;
   const canWatch = Boolean(profile?.isWatcher) || isSecurity;
+
+  // A short buzz when a new alert arrives for a watcher.
+  const seenOpen = useRef(0);
+  useEffect(() => {
+    if (canWatch && openForOthers > seenOpen.current) navigator.vibrate?.([120, 60, 120]);
+    seenOpen.current = openForOthers;
+  }, [openForOthers, canWatch]);
 
   if (profile === undefined) {
     return (

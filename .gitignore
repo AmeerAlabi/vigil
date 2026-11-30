@@ -32,3 +32,6 @@ amplifyconfiguration*
 
 # internal planning notes
 PRODUCT_BRIEF.md
+
+# local assistant settings
+.claude/
